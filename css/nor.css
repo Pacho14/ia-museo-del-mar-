@@ -1,0 +1,201 @@
+/* ═══════════════════════════════════════════════════
+   NØR — Museo del Mar — Custom Styles
+   Tailwind handles utilities; this file handles
+   complex effects, scrollbars, and specialized UI.
+═══════════════════════════════════════════════════ */
+
+/* ─── Google Fonts fallback already in <link> ─── */
+
+/* ─── Scanlines ─── */
+.scanlines {
+  background-image: repeating-linear-gradient(
+    0deg,
+    transparent,
+    transparent 3px,
+    rgba(77, 232, 255, 0.015) 3px,
+    rgba(77, 232, 255, 0.015) 4px
+  );
+  background-size: 100% 4px;
+}
+
+/* ─── Custom scrollbar ─── */
+.scrollbar-nor {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(77,232,255,0.15) transparent;
+}
+.scrollbar-nor::-webkit-scrollbar        { width: 4px; }
+.scrollbar-nor::-webkit-scrollbar-track  { background: transparent; }
+.scrollbar-nor::-webkit-scrollbar-thumb  { background: rgba(77,232,255,0.18); border-radius: 100px; }
+
+/* ─── Chat bubbles ─── */
+.msg-nor {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  animation: slideup 0.5s ease forwards;
+}
+
+.msg-nor .bubble {
+  align-self: flex-start;
+  max-width: 88%;
+  background: rgba(8, 18, 34, 0.7);
+  border: 1px solid rgba(77,232,255,0.12);
+  border-radius: 0 18px 18px 18px;
+  padding: 14px 18px;
+  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-size: 1rem;
+  line-height: 1.6;
+  color: rgba(232,244,248,0.88);
+  letter-spacing: 0.01em;
+  backdrop-filter: blur(4px);
+}
+
+.msg-user {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  animation: slideup 0.4s ease forwards;
+}
+
+.msg-user .bubble {
+  align-self: flex-end;
+  max-width: 82%;
+  background: rgba(77,232,255,0.07);
+  border: 1px solid rgba(77,232,255,0.18);
+  border-radius: 18px 0 18px 18px;
+  padding: 12px 16px;
+  font-size: 0.875rem;
+  line-height: 1.5;
+  color: rgba(208,234,245,0.75);
+  letter-spacing: 0.01em;
+}
+
+.msg-label {
+  font-size: 0.6rem;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  opacity: 0.35;
+  padding: 0 4px;
+  font-family: 'Inter', sans-serif;
+}
+
+/* ─── Piece cards ─── */
+.piece-card {
+  background: rgba(8,18,34,0.65);
+  border: 1px solid rgba(77,232,255,0.1);
+  border-radius: 16px;
+  overflow: hidden;
+  cursor: pointer;
+  transition: border-color 0.3s, background 0.3s, transform 0.2s;
+  animation: fadein 0.6s ease forwards;
+}
+
+.piece-card:hover {
+  border-color: rgba(77,232,255,0.35);
+  background: rgba(8,18,34,0.85);
+  transform: translateY(-2px);
+  box-shadow: 0 0 24px 2px rgba(77,232,255,0.1);
+}
+
+.piece-card .cover {
+  width: 100%;
+  aspect-ratio: 16/9;
+  background: rgba(5,13,26,0.8);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.piece-card .cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0.7;
+  transition: opacity 0.3s;
+}
+
+.piece-card:hover .cover img { opacity: 0.9; }
+
+/* ─── Admin inputs ─── */
+.admin-input {
+  background: rgba(5,13,26,0.6);
+  border: 1px solid rgba(77,232,255,0.15);
+  border-radius: 10px;
+  padding: 10px 14px;
+  font-size: 0.8rem;
+  color: rgba(232,244,248,0.7);
+  outline: none;
+  font-family: 'Inter', sans-serif;
+  transition: border-color 0.25s;
+}
+.admin-input::placeholder { color: rgba(168,200,216,0.25); }
+.admin-input:focus { border-color: rgba(77,232,255,0.45); }
+
+/* ─── Primary button ─── */
+.btn-primary {
+  background: rgba(77,232,255,0.1);
+  border: 1px solid rgba(77,232,255,0.25);
+  color: rgba(77,232,255,0.8);
+  font-family: 'Inter', sans-serif;
+  cursor: pointer;
+  transition: background 0.25s, border-color 0.25s, color 0.25s;
+}
+.btn-primary:hover {
+  background: rgba(77,232,255,0.2);
+  border-color: rgba(77,232,255,0.5);
+  color: rgba(77,232,255,1);
+}
+
+/* ─── Nav active state ─── */
+.nav-btn.active {
+  color: rgba(77,232,255,0.9);
+}
+
+/* ─── NØR speaking mouth animation ─── */
+@keyframes mouthTalk {
+  0%,100% { d: path('M 148 174 Q 160 184 172 174'); }
+  35%      { d: path('M 148 174 Q 160 186 172 174'); }
+  70%      { d: path('M 148 174 Q 160 183 172 174'); }
+}
+
+/* ─── Greeting wave keyframe for right arm ─── */
+@keyframes waveArm {
+  0%   { transform: rotate(12deg) translateY(0); }
+  20%  { transform: rotate(28deg) translateY(-8px); }
+  40%  { transform: rotate(8deg)  translateY(-4px); }
+  60%  { transform: rotate(26deg) translateY(-6px); }
+  80%  { transform: rotate(10deg) translateY(-2px); }
+  100% { transform: rotate(12deg) translateY(0); }
+}
+
+/* ─── System notification toast ─── */
+.toast {
+  position: fixed;
+  bottom: 2rem;
+  left: 50%;
+  transform: translateX(-50%);
+  background: rgba(8,18,34,0.95);
+  border: 1px solid rgba(77,232,255,0.25);
+  color: rgba(77,232,255,0.85);
+  padding: 10px 20px;
+  border-radius: 100px;
+  font-size: 0.75rem;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  z-index: 9999;
+  animation: fadein 0.3s ease;
+  backdrop-filter: blur(8px);
+}
+
+/* ─── Textarea autoresize reset ─── */
+textarea { overflow: hidden; }
+
+/* ─── model-viewer fill ─── */
+model-viewer {
+  width: 100%;
+  height: 100%;
+  background: transparent;
+  --poster-color: transparent;
+}

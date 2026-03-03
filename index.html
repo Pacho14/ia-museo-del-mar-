@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="es" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NØR — Museo del Mar</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            abyss:   { DEFAULT: '#050d1a', 900: '#030a12', 800: '#081222', 700: '#0a1830' },
+            arctic:  { DEFAULT: '#e8f4f8', dim: '#a8c8d8', fog: '#c8dde8' },
+            biolum:  { DEFAULT: '#4de8ff', dim: '#1a7a8a', glow: '#00c8e8' },
+            ice:     { DEFAULT: '#d0eaf5', deep: '#7ab8d0' },
+          },
+          fontFamily: {
+            display: ['"Cormorant Garamond"', 'Georgia', 'serif'],
+            body:    ['"Inter"', 'sans-serif'],
+          },
+          animation: {
+            breathe:    'breathe 4s ease-in-out infinite',
+            floatup:    'floatup 6s ease-in-out infinite',
+            blink:      'blink 5s ease-in-out infinite',
+            ripple:     'ripple 3s ease-out infinite',
+            scanline:   'scanline 8s linear infinite',
+            flicker:    'flicker 0.15s linear',
+            fadein:     'fadein 0.8s ease forwards',
+            slideup:    'slideup 0.5s ease forwards',
+          },
+          keyframes: {
+            breathe:  { '0%,100%': { transform: 'scale(1)' },     '50%': { transform: 'scale(1.012)' } },
+            floatup:  { '0%,100%': { transform: 'translateY(0)' }, '50%': { transform: 'translateY(-8px)' } },
+            blink:    { '0%,96%,100%': { transform: 'scaleY(1)' }, '98%': { transform: 'scaleY(0.1)' } },
+            ripple:   { '0%': { transform: 'scale(0.9)', opacity: '0.6' }, '100%': { transform: 'scale(1.8)', opacity: '0' } },
+            scanline: { '0%': { backgroundPosition: '0 0' }, '100%': { backgroundPosition: '0 100vh' } },
+            flicker:  { '0%,100%': { opacity: '1' }, '50%': { opacity: '0.92' } },
+            fadein:   { from: { opacity: '0' }, to: { opacity: '1' } },
+            slideup:  { from: { opacity: '0', transform: 'translateY(12px)' }, to: { opacity: '1', transform: 'translateY(0)' } },
+          },
+          boxShadow: {
+            glow:    '0 0 24px 4px rgba(77,232,255,0.18)',
+            'glow-sm':'0 0 10px 2px rgba(77,232,255,0.12)',
+            ice:     '0 0 40px 8px rgba(208,234,245,0.08)',
+          },
+          backdropBlur: { xs: '2px' },
+        }
+      }
+    }
+  </script>
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+    }
+  }
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@300;400;500;600&family=Inter:wght@300;400;500&display=swap" />
+  <link rel="stylesheet" href="css/nor.css" />
+</head>
+
+<body class="bg-abyss text-arctic font-body overflow-hidden h-screen w-screen flex flex-col select-none">
+
+  <!-- ═══════════════════ CANVAS BACKGROUND (particles / depth) ═══════════════════ -->
+  <canvas id="bgCanvas" class="fixed inset-0 w-full h-full pointer-events-none z-0"></canvas>
+
+  <!-- ═══════════════════ SCANLINE OVERLAY ═══════════════════ -->
+  <div class="fixed inset-0 pointer-events-none z-10 scanlines opacity-20"></div>
+
+  <!-- ═══════════════════ HEADER ═══════════════════ -->
+  <header class="relative z-30 flex items-center justify-between px-8 py-4 border-b border-biolum/10 backdrop-blur-sm">
+    <div class="flex items-center gap-3">
+      <div class="w-2 h-2 rounded-full bg-biolum animate-pulse shadow-glow-sm"></div>
+      <span class="font-display text-xl tracking-[0.18em] text-arctic/80 uppercase">Museo del Mar</span>
+    </div>
+    <div class="flex items-center gap-6 text-xs tracking-widest text-arctic/40 uppercase font-body">
+      <button onclick="showSection('tour')"    class="nav-btn hover:text-biolum transition-colors">Recorrido</button>
+      <button onclick="showSection('pieces')"  class="nav-btn hover:text-biolum transition-colors">Colección</button>
+      <button onclick="showSection('admin')"   class="nav-btn hover:text-biolum transition-colors">Admin</button>
+      <div class="w-px h-4 bg-arctic/20"></div>
+      <span id="statusDot" class="flex items-center gap-2">
+        <span class="w-1.5 h-1.5 rounded-full bg-biolum animate-pulse"></span>
+        <span>NØR activo</span>
+      </span>
+    </div>
+  </header>
+
+  <!-- ═══════════════════ MAIN LAYOUT ═══════════════════ -->
+  <main class="relative z-20 flex flex-1 overflow-hidden">
+
+    <!-- ───── LEFT: NØR CHARACTER PANEL ───── -->
+    <section class="relative flex flex-col w-[42%] min-w-[340px] overflow-hidden" id="characterPanel">
+
+      <!-- Floor glow -->
+      <div class="absolute bottom-0 left-0 right-0 h-48 bg-gradient-to-t from-biolum/8 to-transparent pointer-events-none z-10"></div>
+
+      <!-- Atmospheric ring at base -->
+      <div class="absolute bottom-[12%] left-1/2 -translate-x-1/2 w-64 h-12 rounded-full border border-biolum/10 animate-ripple z-10" style="filter:blur(1px)"></div>
+
+      <!-- NØR Three.js canvas -->
+      <div class="relative flex-1 w-full cursor-pointer" onclick="norSpeak()">
+        <svg id="norSVG" viewBox="0 0 320 380" width="0" height="0" xmlns="http://www.w3.org/2000/svg" style="display:none">
+          <!-- Body shadow/base -->
+          <ellipse cx="160" cy="360" rx="90" ry="14" fill="rgba(77,232,255,0.06)"/>
+
+          <!-- Body -->
+          <ellipse cx="160" cy="270" rx="88" ry="100" fill="#daeef6"/>
+          <ellipse cx="160" cy="270" rx="88" ry="100" fill="url(#bodyGrad)"/>
+
+          <!-- Belly -->
+          <ellipse cx="160" cy="295" rx="52" ry="68" fill="#f0f8fc" opacity="0.7"/>
+
+          <!-- Left arm -->
+          <ellipse cx="82" cy="280" rx="22" ry="42" transform="rotate(-12 82 280)" fill="#d2ecf5"/>
+          <ellipse cx="82" cy="280" rx="22" ry="42" transform="rotate(-12 82 280)" fill="url(#armGrad)" opacity="0.5"/>
+
+          <!-- Right arm -->
+          <ellipse cx="238" cy="280" rx="22" ry="42" transform="rotate(12 238 280)" fill="#d2ecf5"/>
+          <ellipse cx="238" cy="280" rx="22" ry="42" transform="rotate(12 238 280)" fill="url(#armGrad)" opacity="0.5"/>
+
+          <!-- Left paw -->
+          <ellipse cx="70" cy="316" rx="20" ry="12" fill="#c8e4f0" transform="rotate(-8 70 316)"/>
+          <!-- Right paw -->
+          <ellipse cx="250" cy="316" rx="20" ry="12" fill="#c8e4f0" transform="rotate(8 250 316)"/>
+
+          <!-- Neck -->
+          <ellipse cx="160" cy="188" rx="46" ry="28" fill="#daeef6"/>
+
+          <!-- Head -->
+          <ellipse cx="160" cy="148" rx="80" ry="74" fill="#e8f4f8"/>
+          <ellipse cx="160" cy="148" rx="80" ry="74" fill="url(#headGrad)"/>
+
+          <!-- Ear left -->
+          <ellipse cx="96" cy="90" rx="22" ry="20" fill="#d8eef5"/>
+          <ellipse cx="96" cy="90" rx="12" ry="11" fill="#c2d8e4" opacity="0.6"/>
+
+          <!-- Ear right -->
+          <ellipse cx="224" cy="90" rx="22" ry="20" fill="#d8eef5"/>
+          <ellipse cx="224" cy="90" rx="12" ry="11" fill="#c2d8e4" opacity="0.6"/>
+
+          <!-- Muzzle -->
+          <ellipse cx="160" cy="172" rx="34" ry="26" fill="#f0f8fc"/>
+          <ellipse cx="160" cy="172" rx="34" ry="26" fill="url(#muzzleGrad)" opacity="0.4"/>
+
+          <!-- Nose -->
+          <ellipse cx="160" cy="162" rx="11" ry="8" fill="#1a3040"/>
+          <ellipse cx="156" cy="160" rx="3" ry="2" fill="white" opacity="0.4"/>
+
+          <!-- Mouth -->
+          <path d="M 148 174 Q 160 184 172 174" stroke="#5a8a9a" stroke-width="1.5" fill="none" stroke-linecap="round"/>
+
+          <!-- Eyes group — animated via JS -->
+          <g id="eyeLeft">
+            <ellipse cx="132" cy="142" rx="14" ry="15" fill="#0a1828"/>
+            <ellipse cx="132" cy="142" rx="14" ry="15" fill="url(#eyeGrad)"/>
+            <ellipse cx="136" cy="138" rx="5" ry="5.5" fill="#1a4060"/>
+            <ellipse cx="134" cy="136" rx="2" ry="2.2" fill="white" opacity="0.6"/>
+            <!-- Eyelid (blink) -->
+            <ellipse id="lidLeft" cx="132" cy="134" rx="15" ry="2" fill="#daeef6" opacity="0"/>
+          </g>
+          <g id="eyeRight">
+            <ellipse cx="188" cy="142" rx="14" ry="15" fill="#0a1828"/>
+            <ellipse cx="188" cy="142" rx="14" ry="15" fill="url(#eyeGrad)"/>
+            <ellipse cx="192" cy="138" rx="5" ry="5.5" fill="#1a4060"/>
+            <ellipse cx="190" cy="136" rx="2" ry="2.2" fill="white" opacity="0.6"/>
+            <!-- Eyelid (blink) -->
+            <ellipse id="lidRight" cx="188" cy="134" rx="15" ry="2" fill="#daeef6" opacity="0"/>
+          </g>
+
+          <!-- Fur texture hints -->
+          <g opacity="0.08" stroke="#7ab8d0" stroke-width="0.8" fill="none">
+            <path d="M120 110 Q118 105 122 108"/>
+            <path d="M140 95  Q138  90 142  93"/>
+            <path d="M180 95  Q178  90 182  93"/>
+            <path d="M200 110 Q198 105 202 108"/>
+            <path d="M108 140 Q105 135 110 138"/>
+            <path d="M212 140 Q209 135 214 138"/>
+          </g>
+
+          <!-- Breath steam (idle) -->
+          <g id="breathSteam" opacity="0">
+            <circle cx="160" cy="152" r="3" fill="white" opacity="0.3"/>
+            <circle cx="155" cy="145" r="2" fill="white" opacity="0.2"/>
+            <circle cx="165" cy="143" r="2.5" fill="white" opacity="0.15"/>
+          </g>
+
+          <!-- Gradients & Filters -->
+          <defs>
+            <radialGradient id="bodyGrad" cx="40%" cy="35%">
+              <stop offset="0%" stop-color="#f0f8fc" stop-opacity="0.3"/>
+              <stop offset="100%" stop-color="#7ab8d0" stop-opacity="0.15"/>
+            </radialGradient>
+            <radialGradient id="headGrad" cx="38%" cy="32%">
+              <stop offset="0%" stop-color="#ffffff" stop-opacity="0.35"/>
+              <stop offset="100%" stop-color="#8ac8d8" stop-opacity="0.1"/>
+            </radialGradient>
+            <radialGradient id="muzzleGrad" cx="40%" cy="40%">
+              <stop offset="0%" stop-color="white" stop-opacity="0.6"/>
+              <stop offset="100%" stop-color="#a0c8d8" stop-opacity="0"/>
+            </radialGradient>
+            <radialGradient id="armGrad" cx="30%" cy="30%">
+              <stop offset="0%" stop-color="white" stop-opacity="0.5"/>
+              <stop offset="100%" stop-color="#6aaccc" stop-opacity="0"/>
+            </radialGradient>
+            <radialGradient id="eyeGrad" cx="60%" cy="35%">
+              <stop offset="0%" stop-color="#2a6080" stop-opacity="0.6"/>
+              <stop offset="100%" stop-color="#000810" stop-opacity="0"/>
+            </radialGradient>
+
+            <!-- Glow filter -->
+            <filter id="glow">
+              <feGaussianBlur in="SourceGraphic" stdDeviation="3" result="blur"/>
+              <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+            </filter>
+            <filter id="softGlow">
+              <feGaussianBlur in="SourceGraphic" stdDeviation="6" result="blur"/>
+              <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+            </filter>
+          </defs>
+        </svg>
+
+        <canvas id="norCanvas" class="absolute inset-0 w-full h-full"></canvas>
+        <div id="norLoading" class="absolute inset-0 flex items-center justify-center z-20 transition-opacity duration-500">
+          <span class="text-[11px] text-biolum/40 tracking-[0.25em] uppercase animate-pulse font-body">Inicializando NØR…</span>
+        </div>
+        <div id="voiceRings" class="absolute bottom-12 left-1/2 -translate-x-1/2 pointer-events-none hidden z-20">
+          <div class="w-32 h-32 rounded-full border border-biolum/30 animate-ping absolute -translate-x-1/2 -translate-y-1/2"></div>
+          <div class="w-20 h-20 rounded-full border border-biolum/50 animate-ping absolute -translate-x-1/2 -translate-y-1/2" style="animation-delay:0.3s"></div>
+        </div>
+      </div>
+
+      <!-- NØR Name plate -->
+      <div class="relative z-20 flex flex-col items-center gap-1 pb-5">
+        <h1 class="font-display text-3xl tracking-[0.3em] text-arctic/90 uppercase">NØR</h1>
+        <p class="text-[10px] tracking-[0.25em] text-biolum/70 uppercase font-body">Guardián del Museo del Mar</p>
+      </div>
+    </section>
+
+    <!-- ───── RIGHT: INTERACTION PANEL ───── -->
+    <section class="flex flex-col flex-1 border-l border-biolum/10 backdrop-blur-xs overflow-hidden">
+
+      <!-- === SECTION: TOUR (default) === -->
+      <div id="sectionTour" class="flex flex-col h-full">
+        <!-- Chat messages area -->
+        <div id="chatMessages" class="flex-1 overflow-y-auto px-8 py-6 space-y-4 scrollbar-nor">
+          <!-- Messages injected by JS -->
+        </div>
+
+        <!-- Typing indicator -->
+        <div id="typingIndicator" class="px-8 pb-2 hidden">
+          <div class="flex items-center gap-2 text-biolum/60 text-xs tracking-widest uppercase">
+            <span class="flex gap-1">
+              <span class="w-1.5 h-1.5 rounded-full bg-biolum/60 animate-bounce" style="animation-delay:0s"></span>
+              <span class="w-1.5 h-1.5 rounded-full bg-biolum/60 animate-bounce" style="animation-delay:0.15s"></span>
+              <span class="w-1.5 h-1.5 rounded-full bg-biolum/60 animate-bounce" style="animation-delay:0.3s"></span>
+            </span>
+            <span>NØR</span>
+          </div>
+        </div>
+
+        <!-- Input area -->
+        <div class="px-6 pb-6 pt-3 border-t border-biolum/8">
+          <div class="flex items-end gap-3 bg-abyss-800/60 border border-biolum/15 rounded-2xl px-4 py-3 backdrop-blur-sm focus-within:border-biolum/40 transition-colors">
+            <textarea
+              id="userInput"
+              rows="1"
+              placeholder="Habla con NØR…"
+              class="flex-1 bg-transparent resize-none outline-none text-sm text-arctic/80 placeholder-arctic/25 font-body leading-relaxed max-h-32"
+              onkeydown="handleInputKey(event)"
+              oninput="autoResize(this)"
+            ></textarea>
+            <button
+              onclick="sendMessage()"
+              class="flex-shrink-0 w-9 h-9 rounded-xl bg-biolum/15 hover:bg-biolum/30 border border-biolum/20 hover:border-biolum/50 flex items-center justify-center transition-all group"
+              title="Enviar">
+              <svg class="w-4 h-4 text-biolum/70 group-hover:text-biolum transition-colors" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M5 12h14M12 5l7 7-7 7"/>
+              </svg>
+            </button>
+          </div>
+          <p class="text-[10px] text-arctic/20 tracking-widest uppercase mt-2 text-center">Interactúa con NØR</p>
+        </div>
+      </div>
+
+      <!-- === SECTION: COLLECTION === -->
+      <div id="sectionPieces" class="hidden flex-col h-full">
+        <div class="px-8 py-5 border-b border-biolum/10">
+          <h2 class="font-display text-2xl tracking-widest text-arctic/80 uppercase">Colección</h2>
+          <p class="text-xs text-arctic/40 tracking-widest mt-1 uppercase">Piezas museográficas activas</p>
+        </div>
+        <div id="piecesGrid" class="flex-1 overflow-y-auto p-8 grid grid-cols-2 gap-4 content-start scrollbar-nor">
+          <!-- Pieces injected by JS -->
+        </div>
+        <!-- 3D viewer overlay -->
+        <div id="modelViewer" class="hidden fixed inset-0 z-50 bg-abyss/95 flex items-center justify-center backdrop-blur-sm">
+          <div class="relative w-[90vw] max-w-5xl h-[80vh] border border-biolum/20 rounded-2xl overflow-hidden bg-abyss-800/80">
+            <div class="absolute top-4 left-6 font-display text-lg tracking-widest text-arctic/70 uppercase" id="viewerTitle">Pieza</div>
+            <button onclick="closeViewer()" class="absolute top-4 right-6 text-arctic/40 hover:text-biolum text-xs tracking-widest uppercase transition-colors">Cerrar</button>
+            <div id="modelContainer" class="w-full h-full flex items-center justify-center">
+              <div id="modelPlaceholder" class="flex flex-col items-center gap-4 text-arctic/30">
+                <svg class="w-16 h-16" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="0.8">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M21 7.5l-9-5.25L3 7.5m18 0l-9 5.25m9-5.25v9l-9 5.25M3 7.5l9 5.25M3 7.5v9l9 5.25m0-9v9"/>
+                </svg>
+                <p class="text-sm tracking-widest uppercase">Modelo no disponible</p>
+              </div>
+            </div>
+            <div id="viewerDescription" class="absolute bottom-0 left-0 right-0 p-6 bg-gradient-to-t from-abyss via-abyss/80 to-transparent">
+              <p class="text-sm text-arctic/60 font-display leading-relaxed" id="viewerDesc"></p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- === SECTION: ADMIN === -->
+      <div id="sectionAdmin" class="hidden flex-col h-full overflow-y-auto scrollbar-nor">
+        <div class="px-8 py-5 border-b border-biolum/10">
+          <h2 class="font-display text-2xl tracking-widest text-arctic/80 uppercase">Panel de Administración</h2>
+          <p class="text-xs text-arctic/40 tracking-widest mt-1 uppercase">Gestión de piezas museográficas</p>
+        </div>
+        <div class="p-8 space-y-6">
+          <!-- API Key config -->
+          <div class="border border-biolum/15 rounded-xl p-6 bg-abyss-800/40 space-y-4">
+            <h3 class="text-xs tracking-[0.2em] text-biolum/60 uppercase font-body">Configuración de API</h3>
+            <div class="space-y-3">
+              <div>
+                <label class="text-[10px] tracking-widest text-arctic/40 uppercase block mb-1.5">Proveedor de IA</label>
+                <select id="aiProvider" class="w-full bg-abyss border border-biolum/20 rounded-lg px-3 py-2 text-sm text-arctic/70 outline-none focus:border-biolum/50 transition-colors">
+                  <option value="openai">OpenAI (GPT-4o)</option>
+                  <option value="anthropic">Anthropic (Claude)</option>
+                  <option value="openrouter">OpenRouter</option>
+                </select>
+              </div>
+              <div>
+                <label class="text-[10px] tracking-widest text-arctic/40 uppercase block mb-1.5">API Key</label>
+                <input id="apiKeyInput" type="password" placeholder="sk-..." class="w-full bg-abyss border border-biolum/20 rounded-lg px-3 py-2 text-sm text-arctic/70 placeholder-arctic/20 outline-none focus:border-biolum/50 transition-colors font-mono" />
+              </div>
+              <button onclick="saveAPIConfig()" class="btn-primary text-xs uppercase tracking-widest px-4 py-2 rounded-lg">Guardar configuración</button>
+            </div>
+          </div>
+
+          <!-- Add museum piece -->
+          <div class="border border-biolum/15 rounded-xl p-6 bg-abyss-800/40 space-y-4">
+            <h3 class="text-xs tracking-[0.2em] text-biolum/60 uppercase font-body">Agregar pieza museográfica</h3>
+            <div class="space-y-3">
+              <input id="pieceId"    type="text"  placeholder="ID único (ej: ballena-azul)"  class="admin-input w-full"/>
+              <input id="pieceName"  type="text"  placeholder="Nombre de la pieza"           class="admin-input w-full"/>
+              <textarea id="pieceDesc" rows="3"   placeholder="Descripción / ficha museográfica" class="admin-input w-full resize-none"></textarea>
+              <input id="pieceModel" type="text"  placeholder="URL del modelo 3D (.glb / .gltf)" class="admin-input w-full"/>
+              <input id="pieceCover" type="text"  placeholder="URL de imagen de portada (opcional)" class="admin-input w-full"/>
+              <input id="pieceEra"   type="text"  placeholder="Período / Era"                class="admin-input w-full"/>
+              <button onclick="addPiece()" class="btn-primary text-xs uppercase tracking-widest px-4 py-2 rounded-lg w-full">Agregar pieza</button>
+            </div>
+          </div>
+
+          <!-- Current pieces list -->
+          <div class="border border-biolum/15 rounded-xl p-6 bg-abyss-800/40 space-y-3">
+            <h3 class="text-xs tracking-[0.2em] text-biolum/60 uppercase font-body">Piezas registradas</h3>
+            <div id="adminPiecesList" class="space-y-2">
+              <!-- Injected by JS -->
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </section>
+  </main>
+
+  <!-- ═══ Model Viewer (Google) for 3D ═══ -->
+  <script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/3.5.0/model-viewer.min.js"></script>
+
+  <script type="module" src="js/background.js"></script>
+  <script src="js/museum.js"></script>
+  <script type="module" src="js/nor.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
